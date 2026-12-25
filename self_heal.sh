@@ -52,13 +52,15 @@ echo "[$TS] ===== 自检开始 DATE=$DATE =====" >> "$LOG"
 
 cd "$REPO_DIR" || exit 1
 
-# 1. 拉取最新远端状态
+# 1. 拉取最新远端状态（先中止可能卡住的 rebase，避免 detached HEAD）
 echo "[$TS] git pull..." >> "$LOG"
+git rebase --abort 2>/dev/null  # 安全清理：如果上次 rebase 卡住，先中止
+git checkout main 2>/dev/null   # 确保在 main 分支上
 token=$(security find-internet-password -s github.com -W 2>/dev/null)
 if [ -n "$token" ]; then
-    git pull --ff-only "https://chenfei0710-source:${token}@github.com/chenfei0710-source/astock-fund-flow.git" main >> "$LOG" 2>&1 || git pull --rebase "https://chenfei0710-source:${token}@github.com/chenfei0710-source/astock-fund-flow.git" main >> "$LOG" 2>&1
+    git pull --ff-only "https://chenfei0710-source:${token}@github.com/chenfei0710-source/astock-fund-flow.git" main >> "$LOG" 2>&1 || git pull --no-rebase "https://chenfei0710-source:${token}@github.com/chenfei0710-source/astock-fund-flow.git" main >> "$LOG" 2>&1
 else
-    git pull --ff-only origin main >> "$LOG" 2>&1 || git pull --rebase origin main >> "$LOG" 2>&1
+    git pull --ff-only origin main >> "$LOG" 2>&1 || git pull --no-rebase origin main >> "$LOG" 2>&1
 fi
 
 # 2. 检查关键数据表完整性
