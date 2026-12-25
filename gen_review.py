@@ -27,13 +27,26 @@ prev_short = f"{(today_dt - timedelta(days=1)).month}/{(today_dt - timedelta(day
 tomorrow_short = f"{(today_dt + timedelta(days=1)).month}/{(today_dt + timedelta(days=1)).day}"
 
 # ── 数据提取 ──
-mk = day.get('market', {}) or {}
-em = day.get('em_sectors', []) or []
-ths = day.get('ths_sectors', []) or []
-reco = day.get('stock_reco', []) or []
+_mf = day.get('market_flow') or day.get('market') or []
+mk = _mf[0] if isinstance(_mf, list) else (_mf if isinstance(_mf, dict) else {})
+em_raw = day.get('sector_flow_em') or day.get('em_sectors') or []
+ths_raw = day.get('sector_flow_ths') or day.get('ths_sectors') or []
+reco = day.get('stock_reco') or []
 indices = day.get('indices', []) or []
 ms = day.get('market_stats', {}) or {}
 sr = day.get('strategy_review', {}) or {}
+
+# 字段标准化：DB schema → gen_review 期望的字段名
+em = [{'name': s.get('sector_name', s.get('name', '')),
+       'net': s.get('zhuli_net', s.get('net', 0)),
+       'chg': s.get('chg_pct', s.get('chg', 0)),
+       **{k: v for k, v in s.items() if k not in ('sector_name','name','zhuli_net','net','chg_pct','chg')}}
+      for s in em_raw]
+ths = [{'name': s.get('sector_name', s.get('name', '')),
+        'net': s.get('net', 0),
+        'chg': s.get('chg_pct', s.get('chg', 0)),
+        **{k: v for k, v in s.items() if k not in ('sector_name','name','chg_pct','chg')}}
+       for s in ths_raw]
 
 # 指数数据 → 字典
 idx_map = {x['code']: x for x in indices}
@@ -430,11 +443,11 @@ def kpi_chg(close_val, chg_val):
         return '--', ''
     cls = 'up' if float(chg_val) >= 0 else 'dn'
     return fmt_chg_color(chg_val), cls
-sr = day['strategy_review'] or {}
-mk = day['market']
-em = day['em_sectors']
-ths = day['ths_sectors']
-reco = day['stock_reco']
+sr = day.get('strategy_review') or {}
+mk = day.get('market') or day.get('market_flow') or []
+em = day.get('em_sectors') or day.get('sector_flow_em') or []
+ths = day.get('ths_sectors') or day.get('sector_flow_ths') or []
+reco = day.get('stock_reco') or []
 
 # 策略复盘详情
 details = sr.get('detail') or []
